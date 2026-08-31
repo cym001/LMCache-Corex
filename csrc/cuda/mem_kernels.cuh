@@ -69,3 +69,6 @@ void reshape_and_cache_back_flash(torch::Tensor& key_value,
                                   torch::Tensor& value_cache,
                                   torch::Tensor& slot_mapping,
                                   const int layer_idx);
+
+void corex_test_copy(torch::Tensor& dst,
+                     torch::Tensor& src);

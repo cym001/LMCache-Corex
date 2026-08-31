@@ -1397,3 +1397,34 @@ void lmcache_memcpy_async(uintptr_t dest, uintptr_t src, size_t nbytes,
     offset += max_nbytes;
   }
 }
+
+__global__ void corex_test_copy_kernel(
+    int64_t* dst,
+    const int64_t* src) {
+  if (blockIdx.x == 0 && threadIdx.x == 0) {
+    dst[0] = src[0];
+  }
+}
+
+void corex_test_copy(
+    torch::Tensor& dst,
+    torch::Tensor& src) {
+
+  int64_t* dst_ptr =
+      reinterpret_cast<int64_t*>(dst.data_ptr());
+
+  const int64_t* src_ptr =
+      reinterpret_cast<const int64_t*>(src.data_ptr());
+
+  const at::cuda::OptionalCUDAGuard device_guard(
+      device_of(dst));
+
+  cudaStream_t stream =
+      at::cuda::getCurrentCUDAStream();
+
+  corex_test_copy_kernel<<<1, 1, 0, stream>>>(
+      dst_ptr,
+      src_ptr);
+
+  C10_CUDA_KERNEL_LAUNCH_CHECK();
+}

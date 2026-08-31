@@ -145,14 +145,22 @@ class CudaProfile(BuildProfile):
             % (max_jobs, nvcc_threads)
         )
         nvcc_flags = [flag_cxx_abi]
-        # --threads=1 is a no-op; omit it to keep the historical command line.
-        if nvcc_threads > 1:
-            nvcc_flags.append(f"--threads={nvcc_threads}")
+        include_dirs = [CSRC_DIR]
+
+        if os.environ.get("LMCACHE_COREX") == "1":
+            # CoreX: only expose Thrust headers, avoiding NVIDIA cuda.h pollution.
+            include_dirs.append("/workspace/corex-extra-include")
+        else:
+            # NVIDIA nvcc parallel compilation.
+            # --threads=1 is a no-op.
+            if nvcc_threads > 1:
+                nvcc_flags.append(f"--threads={nvcc_threads}")
+
         ext_modules = [
             cpp_extension.CUDAExtension(
                 "lmcache.cuda_ops",
                 sources=cuda_sources,
-                include_dirs=[CSRC_DIR],
+                include_dirs=include_dirs,
                 extra_compile_args={
                     "cxx": [flag_cxx_abi, "-std=c++17"],
                     "nvcc": nvcc_flags,
@@ -173,7 +181,8 @@ class CudaProfile(BuildProfile):
         return ["-D_GLIBCXX_USE_CXX11_ABI=0"]
 
     def requirements_file(self) -> Optional[str]:
-        """Return the CUDA version-specific requirements file."""
+        if os.environ.get("LMCACHE_COREX") == "1":
+            return "corex_core.txt"
         return "cuda%s_core.txt" % self._cuda_major()
 
     def extras_requirements(self) -> dict[str, str]:
